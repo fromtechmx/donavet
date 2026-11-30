@@ -299,11 +299,20 @@
   /* ---------- sesión ---------- */
   DV.salir = function () { sb.auth.signOut().then(function () { window.location.reload(); }); };
   DV.sesion = function () { return sb.auth.getSession().then(function (r) { return r.data && r.data.session ? r.data.session : null; }); };
-  DV.entrar = function (correo, clave) {
-    return sb.auth.signInWithPassword({ email: String(correo || '').trim(), password: String(clave || '') }).then(function (r) {
+  DV.entrar = function (usuario, clave) {
+    var u = String(usuario || '').trim();
+    // «tere» (sin arroba) → el servidor dice a qué correo corresponde; un correo completo se usa tal cual
+    var correo = u.indexOf('@') >= 0 ? Promise.resolve(u) : Promise.resolve(sb.rpc('login_correo', { p_usuario: u })).then(function (r) {
+      if (r.error) throw new Error('No se pudo conectar. Revisa el internet e intenta de nuevo.');
+      if (!r.data) throw new Error('Usuario o PIN incorrectos.');
+      return r.data;
+    });
+    return correo.then(function (email) {
+      return sb.auth.signInWithPassword({ email: email, password: String(clave || '') });
+    }).then(function (r) {
       if (r.error) {
         var malas = r.error.status === 400 || /invalid login/i.test(r.error.message || '');
-        throw new Error(malas ? 'Correo o contraseña incorrectos.' : 'No se pudo conectar. Revisa el internet e intenta de nuevo.');
+        throw new Error(malas ? 'Usuario o PIN incorrectos.' : 'No se pudo conectar. Revisa el internet e intenta de nuevo.');
       }
       DV.correo = (r.data && r.data.user && r.data.user.email) || '';
       return r.data.session;
