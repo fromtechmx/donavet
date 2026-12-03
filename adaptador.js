@@ -20,7 +20,7 @@
   }
   function textoError(e) {
     var m = String((e && e.message) || e || ''), c = e && e.code;
-    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 34) (la función que pide la pantalla no existe todavía).';
+    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 35) (la función que pide la pantalla no existe todavía).';
     if (/JWT|expired|not authenticated|401/i.test(m) || c === 'PGRST301') return 'La sesión caducó. Vuelve a entrar.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No se pudo conectar. Revisa el internet e intenta de nuevo.';
     return m;
@@ -208,6 +208,8 @@
     api_pagoComprobanteVer: function (idPago) { return rpc('api_pago_comprobante_ver', { p_pago: txt(idPago) }); },
     /* Costos de la tienda y de las tarifas, y Reportes (migración 14). Todo esto va detrás de la clave de administración. */
     api_costos: function () { return rpc('api_costos'); },
+    /* v.131 (migración 35): a qué precio le ha comprado cada proveedor un producto */
+    api_compararProveedores: function (q) { return rpc('api_comparar_proveedores', { p_q: txt(q) }); },
     api_guardarCosto: function (claveProducto, costo, usuario) { return rpc('api_guardar_costo', { p_clave: txt(claveProducto), p_costo: txt(costo), p_usuario: txt(usuario) }); },
     api_tarifaCosto: function (claveTarifa, costo, usuario) { return rpc('api_tarifa_costo_guardar', { p_clave: txt(claveTarifa), p_costo: txt(costo), p_usuario: txt(usuario) }); },
     api_reportes: function (desde, hasta) { return rpc('api_reportes', { p_desde: txt(desde) || null, p_hasta: txt(hasta) || null }); },
@@ -274,7 +276,7 @@
    * (api_admin_abrir: dura 15 min por usuario y se verifica en el servidor) y se quita ese argumento antes de llamar a la función. */
   var GATED = {};
   ['api_comprasInit', 'api_compras', 'api_compra', 'api_compraCrear', 'api_compraAlias', 'api_compraAliasGuardar', 'api_cancelarCompra', 'api_proveedores', 'api_proveedorNotas', 'api_proveedorEstadoCuenta', 'api_proveedorGuardar', 'api_pagosPanel', 'api_pagoRegistrar', 'api_pagoAnular', 'api_compraFactura', 'api_pagoComprobante', 'api_pagoComprobanteVer',
-    'api_compraPagoDatos', 'api_productosResumen', 'api_inventario', 'api_inventarioIniciar', 'api_inventarioBuscar', 'api_inventarioMinimo', 'api_insumoGuardar', 'api_inventarioMov', 'api_inventarioAnular', 'api_inventarioKardex', 'api_costos', 'api_guardarCosto', 'api_costosPropuestas', 'api_costoDecidir', 'api_reportes', 'api_ventasHistorico', 'api_comprasHistorico', 'api_tarifaCosto'].forEach(function (n) { GATED[n] = 1; });
+    'api_compraPagoDatos', 'api_productosResumen', 'api_inventario', 'api_inventarioIniciar', 'api_inventarioBuscar', 'api_inventarioMinimo', 'api_insumoGuardar', 'api_inventarioMov', 'api_inventarioAnular', 'api_inventarioKardex', 'api_costos', 'api_compararProveedores', 'api_guardarCosto', 'api_costosPropuestas', 'api_costoDecidir', 'api_reportes', 'api_ventasHistorico', 'api_comprasHistorico', 'api_tarifaCosto'].forEach(function (n) { GATED[n] = 1; });
   var ADM_SEG = 4 * 60 * 1000;           // se vuelve a confirmar con el servidor cada 4 minutos como máximo
   var adm = { clave: '', hasta: 0 };
   function abrirAdmin(clave) {
