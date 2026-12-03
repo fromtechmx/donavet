@@ -20,7 +20,7 @@
   }
   function textoError(e) {
     var m = String((e && e.message) || e || ''), c = e && e.code;
-    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 26) (la función que pide la pantalla no existe todavía).';
+    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 33) (la función que pide la pantalla no existe todavía).';
     if (/JWT|expired|not authenticated|401/i.test(m) || c === 'PGRST301') return 'La sesión caducó. Vuelve a entrar.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No se pudo conectar. Revisa el internet e intenta de nuevo.';
     return m;
@@ -184,6 +184,15 @@
     api_costoDecidir: function (claveProducto, idCompra, decision, usuario) { return rpc('api_costo_decidir', { p_clave: txt(claveProducto), p_compra: txt(idCompra), p_decision: txt(decision), p_usuario: txt(usuario) }); },
     api_productosResumen: function (desde, hasta) { return rpc('api_productos_resumen', { p_desde: txt(desde) || null, p_hasta: txt(hasta) || null }); },
     api_proveedores: function () { return rpc('api_proveedores'); },
+    /* v.129 (migración 33): Administración › Inventarios (existencias en vivo, conteos, mermas, material de curación) */
+    api_inventario: function () { return rpc('api_inventario'); },
+    api_inventarioIniciar: function (fecha, usuario) { return rpc('api_inventario_iniciar', { p_fecha: txt(fecha), p_usuario: txt(usuario) }); },
+    api_inventarioBuscar: function (q) { return rpc('api_inventario_buscar', { p_q: txt(q) }); },
+    api_inventarioMinimo: function (clave, minimo, usuario) { return rpc('api_inventario_minimo', { p_clave: txt(clave), p_minimo: txt(minimo), p_usuario: txt(usuario) }); },
+    api_insumoGuardar: function (datos, usuario) { return rpc('api_insumo_guardar', { p_datos: datos || {}, p_usuario: txt(usuario) }); },
+    api_inventarioMov: function (datos, usuario) { return rpc('api_inventario_mov', { p_datos: datos || {}, p_usuario: txt(usuario) }); },
+    api_inventarioAnular: function (id, motivo, usuario) { return rpc('api_inventario_anular', { p_id: txt(id), p_motivo: txt(motivo), p_usuario: txt(usuario) }); },
+    api_inventarioKardex: function (clave) { return rpc('api_inventario_kardex', { p_clave: txt(clave) }); },
     api_proveedorNotas: function (id) { return rpc('api_proveedor_notas', { p_id: txt(id) }); },
     api_proveedorEstadoCuenta: function (id, desde, hasta) { return rpc('api_proveedor_estado_cuenta', { p_id: txt(id), p_desde: txt(desde) || null, p_hasta: txt(hasta) || null }); },
     api_proveedorGuardar: function (datos, usuario) { return rpc('api_proveedor_guardar', { p_datos: datos || {}, p_usuario: txt(usuario) }); },
@@ -262,7 +271,7 @@
    * (api_admin_abrir: dura 15 min por usuario y se verifica en el servidor) y se quita ese argumento antes de llamar a la función. */
   var GATED = {};
   ['api_comprasInit', 'api_compras', 'api_compra', 'api_compraCrear', 'api_compraAlias', 'api_compraAliasGuardar', 'api_cancelarCompra', 'api_proveedores', 'api_proveedorNotas', 'api_proveedorEstadoCuenta', 'api_proveedorGuardar', 'api_pagosPanel', 'api_pagoRegistrar', 'api_pagoAnular', 'api_compraFactura', 'api_pagoComprobante', 'api_pagoComprobanteVer',
-    'api_compraPagoDatos', 'api_productosResumen', 'api_costos', 'api_guardarCosto', 'api_costosPropuestas', 'api_costoDecidir', 'api_reportes', 'api_ventasHistorico', 'api_comprasHistorico', 'api_tarifaCosto'].forEach(function (n) { GATED[n] = 1; });
+    'api_compraPagoDatos', 'api_productosResumen', 'api_inventario', 'api_inventarioIniciar', 'api_inventarioBuscar', 'api_inventarioMinimo', 'api_insumoGuardar', 'api_inventarioMov', 'api_inventarioAnular', 'api_inventarioKardex', 'api_costos', 'api_guardarCosto', 'api_costosPropuestas', 'api_costoDecidir', 'api_reportes', 'api_ventasHistorico', 'api_comprasHistorico', 'api_tarifaCosto'].forEach(function (n) { GATED[n] = 1; });
   var ADM_SEG = 4 * 60 * 1000;           // se vuelve a confirmar con el servidor cada 4 minutos como máximo
   var adm = { clave: '', hasta: 0 };
   function abrirAdmin(clave) {
