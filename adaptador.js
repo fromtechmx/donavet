@@ -20,7 +20,7 @@
   }
   function textoError(e) {
     var m = String((e && e.message) || e || ''), c = e && e.code;
-    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 33) (la función que pide la pantalla no existe todavía).';
+    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 34) (la función que pide la pantalla no existe todavía).';
     if (/JWT|expired|not authenticated|401/i.test(m) || c === 'PGRST301') return 'La sesión caducó. Vuelve a entrar.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No se pudo conectar. Revisa el internet e intenta de nuevo.';
     return m;
@@ -147,6 +147,9 @@
     },
     api_abonar: function (idConsulta, monto, forma, nota, usuario) {
       return rpc('api_abonar', { p_consulta: txt(idConsulta), p_monto: num(monto), p_forma: txt(forma), p_nota: txt(nota), p_usuario: txt(usuario) });
+    },
+    api_abonarDividido: function (idConsulta, pagos, nota, usuario) {
+      return rpc('api_abonar_dividido', { p_consulta: txt(idConsulta), p_pagos: (pagos || []).map(function (x) { return { forma: txt(x.forma), monto: num(x.monto) }; }), p_nota: txt(nota), p_usuario: txt(usuario) });
     },
     api_anularAbono: function (idAbono, motivo, usuario) { return rpc('api_anular_abono', { p_abono: txt(idAbono), p_motivo: txt(motivo), p_usuario: txt(usuario) }); },
     api_responsable: function (id, nuevo, usuario) { return rpc('api_responsable', { p_consulta: txt(id), p_nuevo: txt(nuevo), p_usuario: txt(usuario) }); },
