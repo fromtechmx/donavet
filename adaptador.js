@@ -299,6 +299,24 @@
   /* ---------- sesión ---------- */
   DV.salir = function () { sb.auth.signOut().then(function () { window.location.reload(); }); };
   DV.sesion = function () { return sb.auth.getSession().then(function (r) { return r.data && r.data.session ? r.data.session : null; }); };
+  /** Entrada solo con PIN: el servidor dice de quién es (y por tanto qué rol tiene) y con ese correo se inicia la sesión. */
+  DV.entrarPin = function (pin) {
+    var p = String(pin || '').trim();
+    return Promise.resolve(sb.rpc('login_correo_pin', { p_pin: p })).then(function (r) {
+      if (r.error) throw new Error('No se pudo conectar. Revisa el internet e intenta de nuevo.');
+      var d = r.data || {};
+      if (d.bloqueado) throw new Error('Demasiados intentos con PIN equivocado. Espera ' + (d.esperaMin || 10) + ' min e intenta de nuevo.');
+      if (!d.ok || !d.email) throw new Error('PIN incorrecto.');
+      return sb.auth.signInWithPassword({ email: d.email, password: p });
+    }).then(function (r) {
+      if (r.error) {
+        var malas = r.error.status === 400 || /invalid login/i.test(r.error.message || '');
+        throw new Error(malas ? 'PIN incorrecto.' : 'No se pudo conectar. Revisa el internet e intenta de nuevo.');
+      }
+      DV.correo = (r.data && r.data.user && r.data.user.email) || '';
+      return r.data.session;
+    });
+  };
   DV.entrar = function (usuario, clave) {
     var u = String(usuario || '').trim();
     // «tere» (sin arroba) → el servidor dice a qué correo corresponde; un correo completo se usa tal cual
