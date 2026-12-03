@@ -20,7 +20,7 @@
   }
   function textoError(e) {
     var m = String((e && e.message) || e || ''), c = e && e.code;
-    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 35) (la función que pide la pantalla no existe todavía).';
+    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (05 a 36) (la función que pide la pantalla no existe todavía).';
     if (/JWT|expired|not authenticated|401/i.test(m) || c === 'PGRST301') return 'La sesión caducó. Vuelve a entrar.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No se pudo conectar. Revisa el internet e intenta de nuevo.';
     return m;
@@ -65,6 +65,17 @@
     });
   }
 
+  /** Hospital (v.132): pone en cada hospitalización la dirección firmada de su foto («foto») a partir de «fotoRuta». */
+  function arreglarHosp(r) {
+    if (!r || r.ok === false) return Promise.resolve(r);
+    var L = [].concat(r.internados || [], r.altas || [], r.hosp ? [r.hosp] : []);
+    var rutas = L.map(function (h) { return h && h.fotoRuta; }).filter(Boolean);
+    if (!rutas.length) return Promise.resolve(r);
+    return firmarFotos(rutas).then(function () {
+      L.forEach(function (h) { var f = h && h.fotoRuta && FOTOS.cache[h.fotoRuta]; if (f) h.foto = f.url; });
+      return r;
+    });
+  }
   /** Foto de cada mascota (ruta en el bucket privado → dirección firmada). Si no se puede firmar, la tarjeta muestra la inicial. */
   function arreglarMascotas(lista) {
     lista = (lista || []).filter(Boolean);
@@ -209,6 +220,32 @@
     /* Costos de la tienda y de las tarifas, y Reportes (migración 14). Todo esto va detrás de la clave de administración. */
     api_costos: function () { return rpc('api_costos'); },
     /* v.131 (migración 35): a qué precio le ha comprado cada proveedor un producto */
+    /* Hospital (v.132): 6 jaulas, hoja de medicación con palomitas, cobro por noche y alta. La foto de ingreso va al bucket privado (carpeta hospital/). */
+    api_hospital: function () { return rpc('api_hospital').then(arreglarHosp); },
+    api_hospitalConsulta: function (id) { return rpc('api_hospital_consulta', { p_consulta: txt(id) }).then(arreglarHosp); },
+    api_hospitalIngresar: function (d, usuario) {
+      d = d || {};
+      var armar = function (foto) {
+        return rpc('api_hospital_ingresar', { p_consulta: txt(d.consulta), p_jaula: Number(d.jaula), p_tarifa: txt(d.tarifa), p_precio: Number(d.precio), p_foto: foto, p_peso: d.peso === null || d.peso === undefined || d.peso === '' ? null : Number(d.peso), p_motivo: txt(d.motivo), p_usuario: txt(usuario) }).then(arreglarHosp);
+      };
+      if (txt(d.foto) === 'ficha') return armar('ficha');
+      var m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(txt(d.foto));
+      if (!m) return Promise.resolve({ ok: false, error: 'La foto del paciente es obligatoria (JPG, PNG o WebP).' });
+      if (m[2].length > 4200000) return Promise.resolve({ ok: false, error: 'La foto pesa demasiado (máximo unos 3 MB).' });
+      var bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var ruta = 'hospital/' + txt(d.consulta).replace(/[^A-Za-z0-9_-]/g, '') + '-' + Date.now() + '.' + (m[1] === 'image/png' ? 'png' : m[1] === 'image/webp' ? 'webp' : 'jpg');
+      return sb.storage.from('fotos-mascotas').upload(ruta, bytes, { contentType: m[1], upsert: false }).then(function (u) {
+        if (u.error) return { ok: false, error: 'No se pudo subir la foto: ' + u.error.message };
+        return armar(ruta);
+      });
+    },
+    api_hospitalMedAgregar: function (hosp, datos, usuario) { return rpc('api_hospital_med_agregar', { p_hosp: txt(hosp), p_datos: datos || {}, p_usuario: txt(usuario) }).then(arreglarHosp); },
+    api_hospitalMedSuspender: function (med, motivo, usuario) { return rpc('api_hospital_med_suspender', { p_med: Number(med), p_motivo: txt(motivo), p_usuario: txt(usuario) }).then(arreglarHosp); },
+    api_hospitalAplicar: function (med, slot, usuario) { return rpc('api_hospital_aplicar', { p_med: Number(med), p_slot: txt(slot), p_usuario: txt(usuario) }).then(arreglarHosp); },
+    api_hospitalDesaplicar: function (med, slot, usuario) { return rpc('api_hospital_desaplicar', { p_med: Number(med), p_slot: txt(slot), p_usuario: txt(usuario) }).then(arreglarHosp); },
+    api_hospitalAlta: function (hosp, nota, usuario) { return rpc('api_hospital_alta', { p_hosp: txt(hosp), p_nota: txt(nota), p_usuario: txt(usuario) }).then(arreglarHosp); },
+    api_hospitalAnular: function (hosp, motivo, usuario) { return rpc('api_hospital_anular', { p_hosp: txt(hosp), p_motivo: txt(motivo), p_usuario: txt(usuario) }).then(arreglarHosp); },
     api_compararProveedores: function (q) { return rpc('api_comparar_proveedores', { p_q: txt(q) }); },
     api_guardarCosto: function (claveProducto, costo, usuario) { return rpc('api_guardar_costo', { p_clave: txt(claveProducto), p_costo: txt(costo), p_usuario: txt(usuario) }); },
     api_tarifaCosto: function (claveTarifa, costo, usuario) { return rpc('api_tarifa_costo_guardar', { p_clave: txt(claveTarifa), p_costo: txt(costo), p_usuario: txt(usuario) }); },
