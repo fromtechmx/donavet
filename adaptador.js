@@ -242,6 +242,8 @@
     },
     api_hospitalMedAgregar: function (hosp, datos, usuario) { return rpc('api_hospital_med_agregar', { p_hosp: txt(hosp), p_datos: datos || {}, p_usuario: txt(usuario) }).then(arreglarHosp); },
     api_hospitalMedSuspender: function (med, motivo, usuario) { return rpc('api_hospital_med_suspender', { p_med: Number(med), p_motivo: txt(motivo), p_usuario: txt(usuario) }).then(arreglarHosp); },
+    api_hospitalMedEditar: function (med, datos, usuario) { return rpc('api_hospital_med_editar', { p_med: Number(med), p_datos: datos || {}, p_usuario: txt(usuario) }).then(arreglarHosp); },
+    api_hospitalMedEliminar: function (med, motivo, usuario) { return rpc('api_hospital_med_eliminar', { p_med: Number(med), p_motivo: txt(motivo), p_usuario: txt(usuario) }).then(arreglarHosp); },
     api_hospitalAplicar: function (med, slot, usuario) { return rpc('api_hospital_aplicar', { p_med: Number(med), p_slot: txt(slot), p_usuario: txt(usuario) }).then(arreglarHosp); },
     api_hospitalDesaplicar: function (med, slot, usuario) { return rpc('api_hospital_desaplicar', { p_med: Number(med), p_slot: txt(slot), p_usuario: txt(usuario) }).then(arreglarHosp); },
     api_hospitalAlta: function (hosp, nota, usuario) { return rpc('api_hospital_alta', { p_hosp: txt(hosp), p_nota: txt(nota), p_usuario: txt(usuario) }).then(arreglarHosp); },
