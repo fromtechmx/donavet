@@ -253,7 +253,7 @@
     api_tarifaCosto: function (claveTarifa, costo, usuario) { return rpc('api_tarifa_costo_guardar', { p_clave: txt(claveTarifa), p_costo: txt(costo), p_usuario: txt(usuario) }); },
     api_reportes: function (desde, hasta) { return rpc('api_reportes', { p_desde: txt(desde) || null, p_hasta: txt(hasta) || null }); },
     api_comprasHistorico: function (anio, prov, q) { return rpc('api_compras_historico', { p_anio: /^\d{4}$/.test(txt(anio)) ? Number(txt(anio)) : null, p_prov: txt(prov) || null, p_q: txt(q) || null }); },
-    api_ventasHistorico: function (anio) { return rpc('api_ventas_historico', { p_anio: txt(anio) || null }); },
+    api_ventasHistorico: function (anio, modo) { return rpc('api_ventas_historico', { p_anio: txt(anio) || null, p_modo: txt(modo) || null }); },
     api_compraPagoDatos: function (id, datos, usuario) { return rpc('api_compra_pago_datos', { p_id: txt(id), p_datos: datos || {}, p_usuario: txt(usuario) }); },
     api_crearVenta: function (datos, usuario) { return rpc('api_crear_venta', { p_datos: datos || {}, p_usuario: txt(usuario) }); },
     api_ventas: function (dia) { return rpc('api_ventas', { p_dia: txt(dia) }); },
