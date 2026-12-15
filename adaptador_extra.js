@@ -1,7 +1,7 @@
-/* DonaCom · Recepción — adaptador (parte 2, v.151).
+/* DonaCom · Recepción — adaptador (parte 2, v.152).
  * Se carga DESPUÉS de adaptador.js y no lo modifica: envuelve DV.llamar y atiende solo las llamadas nuevas
- * (egreso del hospital, seguimiento diario, Tratamientos ambulatorios e IDs de AVImark). Todo lo demás pasa tal cual.
- * Requiere la migración 39 en Supabase. */
+ * (egreso del hospital, seguimiento diario, Tratamientos ambulatorios, IDs de AVImark y, desde la v.152, el Diario de transacciones).
+ * Todo lo demás pasa tal cual. Requiere las migraciones 39 y 41 en Supabase. */
 (function () {
   'use strict';
   var DV = window.DV;
@@ -11,7 +11,7 @@
   function num(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; }
   function textoError(e) {
     var m = String((e && e.message) || e || ''), c = e && e.code;
-    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar la migración 39 en Supabase (la función que pide la pantalla no existe todavía).';
+    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (39 o 41): la función que pide la pantalla no existe todavía.';
     if (/JWT|expired|not authenticated|401/i.test(m) || c === 'PGRST301') return 'La sesión caducó. Vuelve a entrar.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No se pudo conectar. Revisa el internet e intenta de nuevo.';
     return m;
@@ -43,7 +43,25 @@
       return rpc('api_ids_avimark', { p_clientes: (clientes || []).map(Number).filter(function (n) { return n > 0; }), p_mascotas: (mascotas || []).map(txt).filter(Boolean) });
     }
   };
+  /* Llamadas que van detrás de la clave de administración (la pantalla manda la clave como primer argumento; aquí se abre el acceso, igual que en adaptador.js). */
+  var G = {
+    api_diarioTransacciones: function (desde, hasta) { return rpc('api_diario_transacciones', { p_desde: txt(desde) || null, p_hasta: txt(hasta) || null }); },
+    /* Catálogo de precios (tarifas): lista y alta / cambio */
+    api_tarifasAdmin: function (q, tipo) { return rpc('api_tarifas_admin', { p_q: txt(q) || null, p_tipo: txt(tipo) || null }); },
+    api_tarifaGuardar: function (datos, usuario) { return rpc('api_tarifa_guardar', { p_datos: datos || {}, p_usuario: txt(usuario) }); }
+  };
   DV.llamar = function (nombre, args) {
+    var g = G[nombre];
+    if (g) {
+      args = args || []; var clave = args[0], resto = args.slice(1);
+      return base('api_adminAbrir', [clave]).then(function (a) {
+        if (!a || !a.ok) return a || { ok: false, error: 'No se pudo abrir la sección.' };
+        return g.apply(null, resto).then(function (r) {
+          if (r && r.bloqueado === true && !r.claveMala) return base('api_adminAbrir', [clave]).then(function (a2) { return a2 && a2.ok ? g.apply(null, resto) : a2; });
+          return r;
+        });
+      });
+    }
     var f = X[nombre];
     if (!f) return base(nombre, args);
     return Promise.resolve().then(function () { return f.apply(null, args || []); });
