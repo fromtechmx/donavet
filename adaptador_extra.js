@@ -1,7 +1,8 @@
-/* DonaCom · Recepción — adaptador (parte 2, v.152).
+/* DonaCom · Recepción — adaptador (parte 2, v.157).
  * Se carga DESPUÉS de adaptador.js y no lo modifica: envuelve DV.llamar y atiende solo las llamadas nuevas
  * (egreso del hospital, seguimiento diario, Tratamientos ambulatorios, IDs de AVImark y, desde la v.152, el Diario de transacciones).
- * Todo lo demás pasa tal cual. Requiere las migraciones 39 y 41 en Supabase. */
+ * Todo lo demás pasa tal cual. Desde la v.157 también atiende: fecha del abono, aplicaciones fuera de horario con nota, ingreso automático a Hospital, editar el ingreso y cargos del hospital (migración 42).
+ * Requiere las migraciones 39, 41 y 42 en Supabase. */
 (function () {
   'use strict';
   var DV = window.DV;
@@ -11,7 +12,7 @@
   function num(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; }
   function textoError(e) {
     var m = String((e && e.message) || e || ''), c = e && e.code;
-    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (39 o 41): la función que pide la pantalla no existe todavía.';
+    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (39, 41 o 42): la función que pide la pantalla no existe todavía.';
     if (/JWT|expired|not authenticated|401/i.test(m) || c === 'PGRST301') return 'La sesión caducó. Vuelve a entrar.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No se pudo conectar. Revisa el internet e intenta de nuevo.';
     return m;
@@ -22,7 +23,43 @@
       return r.data;
     });
   }
+  /** Vuelve a pedir la hospitalización a adaptador.js para que traiga la dirección firmada de la foto («foto»). Si falla, devuelve la respuesta tal cual. */
+  function conFoto(r) {
+    if (!r || r.ok === false || !r.hosp || !r.hosp.consulta || !r.hosp.fotoRuta) return r;
+    return base('api_hospitalConsulta', [r.hosp.consulta]).then(function (q) { if (q && q.ok && q.hosp && q.hosp.id === r.hosp.id) r.hosp = q.hosp; return r; }).catch(function () { return r; });
+  }
   var X = {
+    /* v.157 (migración 42) --------------------------------------------------------------------------------------------- */
+    /* Abono con fecha: si no se manda fecha, sigue por el camino de siempre. */
+    api_abonar: function (consulta, monto, forma, nota, usuario, fecha) {
+      if (!txt(fecha)) return base('api_abonar', [consulta, monto, forma, nota, usuario]);
+      return rpc('api_abonar_f', { p_consulta: txt(consulta), p_monto: num(monto), p_forma: txt(forma), p_nota: txt(nota), p_usuario: txt(usuario), p_fecha: txt(fecha) });
+    },
+    api_abonarDividido: function (consulta, pagos, nota, usuario, fecha) {
+      if (!txt(fecha)) return base('api_abonarDividido', [consulta, pagos, nota, usuario]);
+      return rpc('api_abonar_dividido_f', { p_consulta: txt(consulta), p_pagos: pagos || [], p_nota: txt(nota), p_usuario: txt(usuario), p_fecha: txt(fecha) });
+    },
+    api_abonoFecha: function (abono, fecha, motivo, usuario) { return rpc('api_abono_fecha', { p_abono: txt(abono), p_fecha: txt(fecha), p_motivo: txt(motivo), p_usuario: txt(usuario) }); },
+    /* Hospital: las respuestas se pasan por api_hospitalConsulta para que traigan la foto firmada */
+    api_hospitalAplicarExtra: function (med, momento, nota, usuario) { return rpc('api_hospital_aplicar_extra', { p_med: Number(med), p_momento: txt(momento), p_nota: txt(nota), p_usuario: txt(usuario) }).then(conFoto); },
+    api_hospitalAuto: function (consulta, usuario) { return rpc('api_hospital_auto', { p_consulta: txt(consulta), p_usuario: txt(usuario) }).then(conFoto); },
+    api_hospitalCatalogo: function (q) { return rpc('api_hospital_catalogo', { p_q: txt(q) }); },
+    api_hospitalCargo: function (hosp, clave, cantidad, usuario) { return rpc('api_hospital_cargo_agregar', { p_hosp: txt(hosp), p_clave: txt(clave), p_cantidad: num(cantidad) || 1, p_usuario: txt(usuario) }).then(conFoto); },
+    api_hospitalMedAgregar: function (hosp, datos, usuario) { return rpc('api_hospital_med_agregar_c', { p_hosp: txt(hosp), p_datos: datos || {}, p_usuario: txt(usuario) }).then(conFoto); },
+    api_hospitalEditar: function (hosp, datos, usuario) {
+      datos = Object.assign({}, datos || {});
+      var llamar = function () { return rpc('api_hospital_editar', { p_hosp: txt(hosp), p_datos: datos, p_usuario: txt(usuario) }).then(conFoto); };
+      var m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(txt(datos.foto));
+      if (!m) return llamar();
+      if (m[2].length > 4200000) return Promise.resolve({ ok: false, error: 'La foto pesa demasiado (máximo unos 3 MB).' });
+      var bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var ruta = 'hospital/' + txt(hosp).replace(/[^A-Za-z0-9_-]/g, '') + '-' + Date.now() + '.' + (m[1] === 'image/png' ? 'png' : m[1] === 'image/webp' ? 'webp' : 'jpg');
+      return sb.storage.from('fotos-mascotas').upload(ruta, bytes, { contentType: m[1], upsert: false }).then(function (u) {
+        if (u.error) return { ok: false, error: 'No se pudo subir la foto: ' + u.error.message };
+        datos.foto = ruta; return llamar();
+      });
+    },
     /* Hospital: egreso con 3 tipos y seguimiento diario */
     api_hospitalEgreso: function (hosp, tipo, nota, datos, usuario) { return rpc('api_hospital_egreso', { p_hosp: txt(hosp), p_tipo: txt(tipo), p_nota: txt(nota), p_datos: datos || {}, p_usuario: txt(usuario) }); },
     api_hospitalRegistro: function (hosp, datos, usuario) { return rpc('api_hospital_registro_agregar', { p_hosp: txt(hosp), p_datos: datos || {}, p_usuario: txt(usuario) }); },
