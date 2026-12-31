@@ -1,8 +1,8 @@
-/* DonaCom · Recepción — adaptador (parte 2, v.157).
+/* DonaCom · Recepción — adaptador (parte 2, v.167).
  * Se carga DESPUÉS de adaptador.js y no lo modifica: envuelve DV.llamar y atiende solo las llamadas nuevas
  * (egreso del hospital, seguimiento diario, Tratamientos ambulatorios, IDs de AVImark y, desde la v.152, el Diario de transacciones).
  * Todo lo demás pasa tal cual. Desde la v.157 también atiende: fecha del abono, aplicaciones fuera de horario con nota, ingreso automático a Hospital, editar el ingreso y cargos del hospital (migración 42).
- * Requiere las migraciones 39, 41 y 42 en Supabase. */
+ * Requiere las migraciones 39, 41, 42 y 43 en Supabase. */
 (function () {
   'use strict';
   var DV = window.DV;
@@ -12,7 +12,7 @@
   function num(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; }
   function textoError(e) {
     var m = String((e && e.message) || e || ''), c = e && e.code;
-    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (39, 41 o 42): la función que pide la pantalla no existe todavía.';
+    if (c === 'PGRST202' || /Could not find the function|schema cache/i.test(m)) return 'Falta aplicar una migración en Supabase (39, 41, 42 o 43): la función que pide la pantalla no existe todavía.';
     if (/JWT|expired|not authenticated|401/i.test(m) || c === 'PGRST301') return 'La sesión caducó. Vuelve a entrar.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No se pudo conectar. Revisa el internet e intenta de nuevo.';
     return m;
@@ -75,6 +75,8 @@
     api_ambObs: function (amb, dia, texto, usuario) { return rpc('api_amb_obs', { p_amb: txt(amb), p_dia: txt(dia), p_texto: txt(texto), p_usuario: txt(usuario) }); },
     api_ambFinalizar: function (amb, tipo, fecha, motivo, usuario) { return rpc('api_amb_finalizar', { p_amb: txt(amb), p_tipo: txt(tipo), p_fecha: txt(fecha) || null, p_motivo: txt(motivo), p_usuario: txt(usuario) }); },
     api_ambAnular: function (amb, motivo, usuario) { return rpc('api_amb_anular', { p_amb: txt(amb), p_motivo: txt(motivo), p_usuario: txt(usuario) }); },
+    /* v.167 (migración 43): alta de una vacuna nueva en el catálogo desde la consulta de vacuna (sin clave de administración). */
+    api_vacunaAlta: function (nombre, precio, usuario) { return rpc('api_vacuna_alta', { p_nombre: txt(nombre), p_precio: txt(precio), p_usuario: txt(usuario) }); },
     /* ID de AVImark de dueños y mascotas (para mostrarlo en lugar del ID de DonaCom) */
     api_idsAvimark: function (clientes, mascotas) {
       return rpc('api_ids_avimark', { p_clientes: (clientes || []).map(Number).filter(function (n) { return n > 0; }), p_mascotas: (mascotas || []).map(txt).filter(Boolean) });
